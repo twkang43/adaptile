@@ -6,6 +6,7 @@ import jax
 import jax.numpy as jnp
 import ml_collections
 import optax
+from utils import expectile as adaptile
 from utils.encoders import GCEncoder, encoder_modules
 from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import GCActor, GCDiscreteActor, GCDiscreteCritic, GCValue
@@ -27,14 +28,18 @@ class GCIQLAgent(flax.struct.PyTreeNode):
         weight = jnp.where(adv >= 0, expectile, (1 - expectile))
         return weight * (diff**2)
 
-    def value_loss(self, batch, grad_params):
-        """Compute the IQL value loss."""
+    def value_loss(self, batch, grad_params, rng=None):
+        """Compute the IQL value loss.
+
+        For Adaptile, the temporal distance is read from the target critic q (GCIQL has no target value network).
+        """
         q1, q2 = self.network.select('target_critic')(batch['observations'], batch['value_goals'], batch['actions'])
         q = jnp.minimum(q1, q2)
         v = self.network.select('value')(batch['observations'], batch['value_goals'], params=grad_params)
-        value_loss = self.expectile_loss(q - v, q - v, self.config['expectile']).mean()
+        expectile, weight, tau_info = adaptile.expectile_and_weight(self.config, q, batch['masks'], rng)
+        value_loss = adaptile.weighted_mean(self.expectile_loss(q - v, q - v, expectile), weight)
 
-        return value_loss, {
+        return value_loss, tau_info | {
             'value_loss': value_loss,
             'v_mean': v.mean(),
             'v_max': v.max(),
@@ -128,7 +133,7 @@ class GCIQLAgent(flax.struct.PyTreeNode):
         info = {}
         rng = rng if rng is not None else self.rng
 
-        value_loss, value_info = self.value_loss(batch, grad_params)
+        value_loss, value_info = self.value_loss(batch, grad_params, jax.random.fold_in(rng, 1))
         for k, v in value_info.items():
             info[f'value/{k}'] = v
 
@@ -306,4 +311,4 @@ def get_config():
             frame_stack=ml_collections.config_dict.placeholder(int),  # Number of frames to stack.
         )
     )
-    return config
+    return adaptile.add_config(config)

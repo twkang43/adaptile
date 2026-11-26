@@ -46,6 +46,8 @@ def get_exp_name(seed):
     if 'SLURM_PROCID' in os.environ:
         exp_name += f'{os.environ["SLURM_PROCID"]}.'
     exp_name += f'{datetime.now().strftime("%Y%m%d_%H%M%S")}'
+    # PID suffix: runs launched in parallel within the same second would otherwise share a save_dir.
+    exp_name += f'_{os.getpid()}'
 
     return exp_name
 

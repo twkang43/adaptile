@@ -6,6 +6,7 @@ import jax
 import jax.numpy as jnp
 import ml_collections
 import optax
+from utils import expectile as adaptile
 from utils.encoders import GCEncoder, encoder_modules
 from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import MLP, GCActor, GCDiscreteActor, GCValue, Identity, LengthNormalize
@@ -24,7 +25,7 @@ class HIQLAgent(flax.struct.PyTreeNode):
         weight = jnp.where(adv >= 0, expectile, (1 - expectile))
         return weight * (diff**2)
 
-    def value_loss(self, batch, grad_params):
+    def value_loss(self, batch, grad_params, rng=None):
         """Compute the IVL value loss.
 
         This value loss is similar to the original IQL value loss, but involves additional tricks to stabilize training.
@@ -46,11 +47,12 @@ class HIQLAgent(flax.struct.PyTreeNode):
         (v1, v2) = self.network.select('value')(batch['observations'], batch['value_goals'], params=grad_params)
         v = (v1 + v2) / 2
 
-        value_loss1 = self.expectile_loss(adv, q1 - v1, self.config['expectile']).mean()
-        value_loss2 = self.expectile_loss(adv, q2 - v2, self.config['expectile']).mean()
+        expectile, weight, tau_info = adaptile.expectile_and_weight(self.config, v_t, batch['masks'], rng)
+        value_loss1 = adaptile.weighted_mean(self.expectile_loss(adv, q1 - v1, expectile), weight)
+        value_loss2 = adaptile.weighted_mean(self.expectile_loss(adv, q2 - v2, expectile), weight)
         value_loss = value_loss1 + value_loss2
 
-        return value_loss, {
+        return value_loss, tau_info | {
             'value_loss': value_loss,
             'v_mean': v.mean(),
             'v_max': v.max(),
@@ -127,8 +129,9 @@ class HIQLAgent(flax.struct.PyTreeNode):
     def total_loss(self, batch, grad_params, rng=None):
         """Compute the total loss."""
         info = {}
+        rng = rng if rng is not None else self.rng
 
-        value_loss, value_info = self.value_loss(batch, grad_params)
+        value_loss, value_info = self.value_loss(batch, grad_params, jax.random.fold_in(rng, 1))
         for k, v in value_info.items():
             info[f'value/{k}'] = v
 
@@ -352,4 +355,4 @@ def get_config():
             frame_stack=ml_collections.config_dict.placeholder(int),  # Number of frames to stack.
         )
     )
-    return config
+    return adaptile.add_config(config)
