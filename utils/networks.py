@@ -274,18 +274,21 @@ class GCValue(nn.Module):
     Attributes:
         hidden_dims: Hidden layer dimensions.
         layer_norm: Whether to apply layer normalization.
-        ensemble: Whether to ensemble the value function.
+        ensemble: Whether to ensemble the value function (bool), or number of ensemblized value functions (int).
         gc_encoder: Optional GCEncoder module to encode the inputs.
     """
 
     hidden_dims: Sequence[int]
     layer_norm: bool = True
-    ensemble: bool = True
+    ensemble: bool | int = True
     gc_encoder: nn.Module = None
 
     def setup(self):
         mlp_module = MLP
-        if self.ensemble:
+        # Handles both n-ensembles and boolean for 2-ensemble.
+        if type(self.ensemble) is int and self.ensemble > 1:
+            mlp_module = ensemblize(mlp_module, self.ensemble)
+        elif self.ensemble is True:
             mlp_module = ensemblize(mlp_module, 2)
         value_net = mlp_module((*self.hidden_dims, 1), activate_final=False, layer_norm=self.layer_norm)
 
@@ -338,6 +341,7 @@ class GCBilinearValue(nn.Module):
         value_exp: Whether to exponentiate the value. Useful for contrastive learning.
         state_encoder: Optional state encoder.
         goal_encoder: Optional goal encoder.
+        ret_mean: Option to return the mean of phi, psi encodings (useful for using goal representations).
     """
 
     hidden_dims: Sequence[int]
@@ -347,6 +351,7 @@ class GCBilinearValue(nn.Module):
     value_exp: bool = False
     state_encoder: nn.Module = None
     goal_encoder: nn.Module = None
+    ret_mean: bool = False
 
     def setup(self):
         mlp_module = MLP
@@ -384,7 +389,10 @@ class GCBilinearValue(nn.Module):
             v = jnp.exp(v)
 
         if info:
-            return v, phi, psi
+            if self.ensemble and self.ret_mean:
+                return v, phi.mean(axis=0), psi.mean(axis=0)
+            else:
+                return v, phi, psi
         else:
             return v
 
@@ -416,9 +424,14 @@ class GCMRNValue(nn.Module):
     latent_dim: int
     layer_norm: bool = True
     encoder: nn.Module = None
+    ensemble: bool = False
 
     def setup(self):
-        self.phi = MLP((*self.hidden_dims, self.latent_dim), activate_final=False, layer_norm=self.layer_norm)
+        mlp_module = MLP
+        if self.ensemble:
+            mlp_module = ensemblize(mlp_module, 2)
+
+        self.phi = mlp_module((*self.hidden_dims, self.latent_dim), activate_final=False, layer_norm=self.layer_norm)
 
     def __call__(self, observations, goals, is_phi=False, info=False):
         """Return the MRN value function.
@@ -448,7 +461,10 @@ class GCMRNValue(nn.Module):
         v = jnp.sqrt(jnp.maximum(squared_dist, 1e-12)) + quasi
 
         if info:
-            return v, phi_s, phi_g
+            if self.ensemble:
+                return v, phi_s.mean(axis=0), phi_g.mean(axis=0)
+            else:
+                return v, phi_s, phi_g
         else:
             return v
 
@@ -471,9 +487,14 @@ class GCIQEValue(nn.Module):
     dim_per_component: int
     layer_norm: bool = True
     encoder: nn.Module = None
+    ensemble: bool = False
 
     def setup(self):
-        self.phi = MLP((*self.hidden_dims, self.latent_dim), activate_final=False, layer_norm=self.layer_norm)
+        mlp_module = MLP
+        if self.ensemble:
+            mlp_module = ensemblize(mlp_module, 2)
+
+        self.phi = mlp_module((*self.hidden_dims, self.latent_dim), activate_final=False, layer_norm=self.layer_norm)
         self.alpha = Param()
 
     def __call__(self, observations, goals, is_phi=False, info=False):
@@ -512,6 +533,9 @@ class GCIQEValue(nn.Module):
         v = alpha * components.mean(axis=-1) + (1 - alpha) * components.max(axis=-1)
 
         if info:
-            return v, phi_s, phi_g
+            if self.ensemble:
+                return v, phi_s.mean(axis=0), phi_g.mean(axis=0)
+            else:
+                return v, phi_s, phi_g
         else:
             return v
