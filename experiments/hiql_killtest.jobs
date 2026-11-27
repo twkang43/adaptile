@@ -1,0 +1,33 @@
+# HIQL kill test (written 2026-11-27): does Adaptile help a strong hierarchical method on long-horizon navigation,
+# and does it hurt stitching? HIQL hyperparameters are the official OGBench ones (hyperparameters.sh).
+# Configs: HIQL default (fixed tau 0.7), fixed 0.8 (about the mean Adaptile tau), Adaptile. Seeds 0-3, seed-major order.
+# Decision rule: experiments/hiql_killtest_report.py
+COMMON|--agent=agents/hiql.py --agent.high_alpha=3.0 --agent.low_alpha=3.0 --run_group=HIQLKillTest --video_episodes=0 --eval_start=800000
+
+giant_fixed0.7_s0|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=0 --agent.expectile=0.7
+giant_fixed0.8_s0|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=0 --agent.expectile=0.8
+giant_adaptile_s0|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=0 --agent.tau_schedule=adaptile
+stitch_fixed0.7_s0|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=0 --agent.expectile=0.7
+stitch_fixed0.8_s0|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=0 --agent.expectile=0.8
+stitch_adaptile_s0|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=0 --agent.tau_schedule=adaptile
+
+giant_fixed0.7_s1|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=1 --agent.expectile=0.7
+giant_fixed0.8_s1|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=1 --agent.expectile=0.8
+giant_adaptile_s1|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=1 --agent.tau_schedule=adaptile
+stitch_fixed0.7_s1|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=1 --agent.expectile=0.7
+stitch_fixed0.8_s1|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=1 --agent.expectile=0.8
+stitch_adaptile_s1|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=1 --agent.tau_schedule=adaptile
+
+giant_fixed0.7_s2|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=2 --agent.expectile=0.7
+giant_fixed0.8_s2|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=2 --agent.expectile=0.8
+giant_adaptile_s2|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=2 --agent.tau_schedule=adaptile
+stitch_fixed0.7_s2|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=2 --agent.expectile=0.7
+stitch_fixed0.8_s2|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=2 --agent.expectile=0.8
+stitch_adaptile_s2|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=2 --agent.tau_schedule=adaptile
+
+giant_fixed0.7_s3|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=3 --agent.expectile=0.7
+giant_fixed0.8_s3|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=3 --agent.expectile=0.8
+giant_adaptile_s3|--env_name=antmaze-giant-navigate-v0 --agent.discount=0.995 --seed=3 --agent.tau_schedule=adaptile
+stitch_fixed0.7_s3|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=3 --agent.expectile=0.7
+stitch_fixed0.8_s3|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=3 --agent.expectile=0.8
+stitch_adaptile_s3|--env_name=antmaze-large-stitch-v0 --agent.actor_p_randomgoal=0.5 --agent.actor_p_trajgoal=0.5 --seed=3 --agent.tau_schedule=adaptile
