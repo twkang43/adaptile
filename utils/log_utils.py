@@ -67,13 +67,18 @@ def setup_wandb(
     group=None,
     name=None,
     mode='online',
+    reinit=None,
+    config=None,
 ):
-    """Set up Weights & Biases for logging."""
+    """Set up Weights & Biases for logging.
+
+    reinit='create_new' lets one process hold several runs (used by the multi-seed mode in main.py).
+    """
     wandb_output_dir = tempfile.mkdtemp()
     tags = [group] if group is not None else None
 
     init_kwargs = dict(
-        config=get_flag_dict(),
+        config=get_flag_dict() if config is None else config,
         project=project,
         entity=entity,
         tags=tags,
@@ -87,6 +92,8 @@ def setup_wandb(
         mode=mode,
         save_code=True,
     )
+    if reinit is not None:
+        init_kwargs['reinit'] = reinit
 
     run = wandb.init(**init_kwargs)
 

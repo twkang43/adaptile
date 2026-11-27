@@ -73,6 +73,13 @@ kill -TERM -- -$(cat logs/<name>/queue.pgid)    # stop now
 
 Use `setsid nohup`: jobs started from an interactive tool session die when the session ends.
 
+Multi-seed mode: `--num_seeds=K` trains seeds `seed, ..., seed+K-1` in one process with the update vmapped over seeds.
+Each seed still gets its own run directory, wandb run and numpy RNG stream, so the results are the single-seed runs
+(on CPU the logged metrics are bit-identical; `bash tests/check_multi_seed.sh [gcivl_dual|hiql]`).
+Throughput on the RTX PRO 5000 with other jobs running (2026-11-27): one process with 4 seeds did 65.8 seed-steps/s
+against 29.4 for a single-seed process (2.2x). The GPU saturates at about 4 processes, so use `--num_seeds` rather
+than more parallel jobs. Evaluation runs seed by seed on the CPU.
+
 Results:
 
 ```bash
